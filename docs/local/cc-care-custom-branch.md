@@ -237,6 +237,23 @@ pnpm test:unit:related
 **打包必须由用户在系统 Terminal.app 里执行**（不要用 CC Care 打开的终端）：Agent 的 shell 运行在
 CC Care 沙箱里，SwiftPM 自带的沙箱无法嵌套；不要尝试关闭 SwiftPM 沙箱绕过。
 
+**默认只给用户这一条命令**（2026-12-02 起）：
+
+```bash
+bash ~/Documents/cindy/scripts/local/build-mac-dmg.sh
+```
+
+它依次：检查分支与工作区、跑定制自检、`pnpm install --frozen-lockfile`、把上一次的产物移到
+`out/previous/`、打包（`pipefail`，完整日志在 `out/package-<时间>.log`）、核对
+`cindy-source.json` 的提交等于 HEAD、整包 ad-hoc 签名并校验、生成 DMG 与 `.sha256`。任何一步失败
+立即退出，不会签名或打包旧产物。在 Cindy / Claude 会话的终端里运行会直接拒绝。
+
+2026-12-02 事故：曾给用户 `pnpm run package 2>&1 | tail -30` 再跑补签。打包失败被管道吞掉
+（退出码是 `tail` 的），补签脚本把 11-26 的旧包重签，看起来一切正常。**不要再给用户带
+`| tail` 的打包命令，也不要把打包和补签拆成两步给。**
+
+手动分步（仅排查时用）：
+
 ```bash
 cd ~/Documents/cindy/apps/desktop
 export PATH=~/.local/opt/node/bin:~/.local/bin:$PATH
