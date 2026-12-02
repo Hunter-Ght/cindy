@@ -68,7 +68,9 @@ export function filterCcCarePool(provider: string, pool: SubscriptionPoolConfig 
  */
 export function assertCcCareAllowsCommand(command: SubscriptionAccountCommand, kind: string = command.providerId): void {
   if (!ccCareManagesAccounts(kind)) return;
-  if (['read', 'preview', 'cancel', 'configure', 'place', 'merge'].includes(command.action)) return;
+  // 2026-12-02 上游新增:reorder 只改顺序;token-remove 只把账号退回普通登录,都放行。
+  // token-login(长期令牌写进账号设置)属于独立认证方式,CC Care 启动程序会拒绝启动,仍拒绝。
+  if (['read', 'preview', 'cancel', 'configure', 'place', 'merge', 'reorder', 'token-remove'].includes(command.action)) return;
   if (command.action === 'connect' && command.target === 'default') return;
   throw new Error(CC_CARE_MANAGED_ERROR);
 }

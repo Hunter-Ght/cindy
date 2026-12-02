@@ -108,6 +108,8 @@ describe('CC Care manages Claude accounts', () => {
       { action: 'login', providerId: 'anthropic-sub-12345678', accountId: 'cindy-owner-x', loginKey: 'k' },
       { action: 'remove', providerId: 'anthropic-sub-12345678', accountId: 'cindy-owner-x' },
       { action: 'remove-provider', providerId: 'anthropic-sub-12345678' },
+      // 上游 2026-12 新增长期令牌:令牌写进账号设置是独立认证方式,CC Care 启动程序会拒绝启动。
+      { action: 'token-login', providerId: 'anthropic', accountId: 'cindy-owner-x', loginKey: 'k' },
     ] as const) {
       await expect(runSubscriptionAccountCommand(command)).rejects.toThrow('SUBSCRIPTION_MANAGED_BY_CC_CARE');
     }
