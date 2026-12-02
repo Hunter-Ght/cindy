@@ -55,6 +55,7 @@ vi.mock('../placement.js', () => ({
   accountProviderId: (kind: string) => kind,
   pinnedOwnAccount: () => undefined,
   readProviderStrategy: () => undefined,
+  readSubscriptionAccountName: () => undefined,
   accountOwnProvider: (_kind: string, id: string) => h.created.get(id),
   createSubscriptionProvider: async (_kind: string, id: string, name: string) => {
     h.created.set(id, `anthropic-sub-${h.created.size}`);
@@ -74,17 +75,18 @@ vi.mock('../apiKeyMembers.js', () => ({
   poolDispatchOrder: (_provider: string, accounts: unknown[]) => accounts,
 }));
 vi.mock('node:fs/promises', () => ({ mkdir: vi.fn() }));
+vi.mock('../../security/localCredentialDirProtection.js', () => ({ hardenLocalCredentialDirectory: async () => {} }));
 vi.mock('../store.js', () => ({
   readLegacyCodexProviderId: () => undefined,
   readLegacyCodexAccountId: () => undefined,
   readPool: (p: SubscriptionProvider) => h.pools[p] ?? null,
-  defaultPool: () => ({ strategy: 'least', accounts: [{ id: 'default', paused: false, limit: 4, weight: 1 }] }),
+  defaultPool: () => ({ strategy: 'expiring', accounts: [{ id: 'default', paused: false, limit: 4, weight: 1 }] }),
   accountDirectory: (p: string, id: string) => `/home/.${p}-${id}`,
   accountOwnerPrefix: () => 'owner',
   readAccountBinding: () => undefined,
   writeAccountBindings: async () => {},
   updatePool: async (p: SubscriptionProvider, edit: (v: SubscriptionPoolConfig) => SubscriptionPoolConfig) => {
-    h.pools[p] = edit(h.pools[p] ?? { strategy: 'least', accounts: [{ id: 'default', paused: false, limit: 4, weight: 1 }] });
+    h.pools[p] = edit(h.pools[p] ?? { strategy: 'expiring', accounts: [{ id: 'default', paused: false, limit: 4, weight: 1 }] });
   },
 }));
 import { runSubscriptionAccountCommand } from '../runtime.js';
@@ -115,7 +117,7 @@ describe('CC Care manages Claude accounts', () => {
     }
     expect(h.login).not.toHaveBeenCalled();
     h.pools.anthropic = {
-      strategy: 'least',
+      strategy: 'expiring',
       accounts: [
         { id: 'default', paused: false, limit: 4, weight: 1 },
         { id: 'cindy-owner-x', paused: false, limit: 4, weight: 1 },
