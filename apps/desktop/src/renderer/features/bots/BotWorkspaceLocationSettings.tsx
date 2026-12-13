@@ -74,7 +74,15 @@ function badgeMetaForStatus(status: WorkspaceMigrationStatus): {
   Icon: LucideIcon;
   textClass: string;
 } {
-  if (status.phase === 'completed' && (status.currentTarget || !status.workspaceAvailable)) {
+  const cancelledReturnWithAvailableTarget =
+    status.phase === 'cancelled' &&
+    status.target === status.source &&
+    Boolean(status.currentTarget) &&
+    status.workspaceAvailable;
+  if (
+    cancelledReturnWithAvailableTarget ||
+    (status.phase === 'completed' && (status.currentTarget || !status.workspaceAvailable))
+  ) {
     return status.workspaceAvailable
       ? {
           key: 'bots.homeFolder.workspaceLocation.status.moved',
@@ -459,7 +467,6 @@ export function BotWorkspaceLocationSettings({ botId }: { botId: string }) {
         </div>
       )}
 
-      {/* Pending restart banner — calm tinted footer band */}
       {isPending && status.target ? (
         <div
           data-testid="workspace-migration-pending"

@@ -1,3 +1,5 @@
+import { NativePreviewModal } from "./NativePreviewModal";
+import { presentNativeInformationalAlert } from "./nativeInformationalAlert";
 import { usePreviewChromeFrame } from "./usePreviewChromeFrame";
 import { ImageLightbox } from "./ImageLightbox";
 import { buildMediaPayload, type AudioAttachmentPhase } from "./messagePayload";
@@ -8,8 +10,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Modal,
   Platform,
   Pressable,
   StatusBar,
@@ -47,7 +47,6 @@ export interface ResolvedPreviewFile {
   protectLocalFile?(): () => void;
 }
 
-/** The caller authorizes each open. URLs remain transport references, never share payloads. */
 export function RemoteAttachmentPreview(props: {
   name: string;
   mediaKind?: 'audio' | 'video';
@@ -140,7 +139,7 @@ export function RemoteAttachmentPreview(props: {
       />
     );
   return (
-    <Modal
+    <NativePreviewModal
       visible
       animationType="slide"
       presentationStyle="fullScreen"
@@ -150,7 +149,7 @@ export function RemoteAttachmentPreview(props: {
       <SafeAreaProvider>
         <RemoteAttachmentBody {...props} resolve={resolve} />
       </SafeAreaProvider>
-    </Modal>
+    </NativePreviewModal>
   );
 }
 
@@ -275,7 +274,7 @@ function RemoteAttachmentBody({
         if (alive.current)
           await Sharing.shareAsync(uri, { mimeType: file.mimeType });
       } catch {
-        if (alive.current) Alert.alert(t("groupChat.server.attachmentFailed"));
+        if (alive.current) presentNativeInformationalAlert(t("groupChat.server.attachmentFailed"));
       } finally {
         if (uri && uri !== local) remove(uri);
         if (alive.current) setSharing(false);
@@ -389,7 +388,6 @@ function remove(uri: string) {
     const file = new File(uri);
     if (file.exists) file.delete();
   } catch {
-    /* OS may already have reclaimed the cache. */
   }
 }
 const styles = StyleSheet.create({

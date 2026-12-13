@@ -20,7 +20,6 @@ import {
 
 const EMPTY: RemoteProjectAliasIndex = new Map();
 
-/** Display-only snapshots; no writes, shared-connection resets or persistent storage. */
 export function useRemoteProjectAliases(
   deviceIds: readonly string[],
 ): RemoteProjectAliasIndex {
@@ -95,7 +94,6 @@ export function useRemoteProjectAliases(
             else {
               const attempt = (attempts.get(id) ?? 0) + 1;
               attempts.set(id, attempt);
-              // Retry only this read; keep the last good display during transient failures.
               if (attempt < 3)
                 timers.set(
                   id,
@@ -124,23 +122,29 @@ export function useRemoteProjectAliases(
       attempts.delete(id);
       void refresh(id);
     });
-    // Also read after subscription ACK: a rename between the initial read and ACK must not be missed.
-    const stops = ids.map((deviceId) =>
-      startFocusedTopicSubscription({
+    const initialRefreshStarted = new Set<string>();
+    const stops = ids.map((deviceId) => {
+      let subscribedOnce = false;
+      return startFocusedTopicSubscription({
         deviceId,
         owner: 'project-aliases',
         topic: 'sessions',
         unsubscribe,
         subscribe: async (...args) => {
           await subscribe(...args);
+          const isInitialSubscribe = !subscribedOnce;
+          subscribedOnce = true;
+          if (isInitialSubscribe && initialRefreshStarted.has(deviceId)) return;
           if (valid()) void refresh(deviceId);
         },
-      }),
-    );
+      });
+    });
     const refreshAll = () => {
       attempts.clear();
-      // Uses the existing shared background invoke scheduler.
-      for (const id of ids) void refresh(id);
+      for (const id of ids) {
+        initialRefreshStarted.add(id);
+        void refresh(id);
+      }
     };
     refreshAll();
     const app = AppState.addEventListener('change', (next) => {
