@@ -26,6 +26,8 @@ export CINDY_AUTH_REGION=global
 export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 # 开发流量不走 CC Care 的 Claude 出口,也不带外层会话的设置(见 cc-care-custom-branch.md 第 7 节)。
 unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy NODE_OPTIONS CLAUDE_CONFIG_DIR CLAUDECODE
+# 2026-12-13:上游主进程变大,forge 默认的 8 GB 堆在 Vite 构建 src/main/index.ts 时内存不足,这里给 12 GB。
+export NODE_OPTIONS=--max-old-space-size=12288
 command -v pnpm >/dev/null || fail "找不到 pnpm(应在 ~/.local/bin)"
 [ -d "$SDKROOT" ] || fail "找不到 SDK:$SDKROOT"
 
