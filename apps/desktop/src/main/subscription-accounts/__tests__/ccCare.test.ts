@@ -21,6 +21,7 @@ vi.mock('../../maker-host/claude-subscription-launcher.js', () => ({
 vi.mock('../../appSessionState.js', () => ({
   activeOwnerScopeKey: () => 'owner-a:1',
   isAppSessionBoundaryPending: () => false,
+  ownerScopedUserDataPath: (...parts: string[]) => ['owner-a', ...parts].join('/'),
 }));
 vi.mock('../../maker-host/nativeProviderAuthBinding.js', () => ({
   bindNativeProviderAuth: vi.fn(),
