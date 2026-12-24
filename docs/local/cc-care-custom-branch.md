@@ -340,3 +340,17 @@ Xcode 提供；26.5 SDK 可以编译。装了完整 Xcode 后可去掉。
 - **用户能做的**：合并 / 移动 / 拿出、暂停、并发上限、权重照上游；添加 / 登录 / 移出 / 删除供应商在 CC Care 里做。
 - **2026-11-17 同步上游后**：上游让默认账号也能移动 / 移出（要求内置连接已授权，`defaultAccountBound`）。设置页因此对所有账号开放「移动」，CC Care 下所有账号都隐藏「移出」（命令入口照旧拒绝 `remove`）；`SubscriptionAccountsSection.tsx` 的两处挂接按这个语义保留。
 - 未验证：真实两个环境同时运行、两个真实账号之间的交接（本机目前只有 `work` 一个环境）。
+
+### 2026-12-24 保留旧版 Claude 模型
+
+- 问题：Cindy 的 Claude 模型列表照搬 Claude Code `/model` 菜单（`model-discovery/anthropic.ts` 与账号池
+  `readSubscriptionPoolClaudeModels`），菜单每个系列只列当前版本；新版本（如 Opus 5.6）上架后旧版本
+  （Opus 5.5）从列表与智能路由里消失，但它仍可用型号 ID 启动。与 CC Care 无关，是上游行为。
+- 做法：`maker-host/model-discovery/retainedClaudeModels.ts` 按供应商记住见过的 Claude 模型，存在
+  `<userData>/model-discovery/cc-care-retained-claude-models.json`；菜单里不再出现时追加在当前模型之后，
+  说明前缀「旧版 · 」，状态仍为 active（上游 `deprecated` 会默认停用）。当前列表为空（未连接）时不追加。
+  只在两个读取出口挂接：`runtime.ts` 的 `readSubscriptionPoolClaudeModels` 返回处、`active-catalog.ts`
+  无账号池时的 `anthropicModels`；不改上游探测结果、磁盘缓存与「列表骤减」保护。
+- 真下线的旧模型：用设置页「停用模型」隐藏（路由只看停用开关）。要彻底忘掉，删上面那个 JSON 文件后重启。
+- 测试环境（`VITEST=true`）默认关闭，免得改上游测试文件；本定制测试 `__tests__/retainedClaudeModels.test.ts` 打开。
+- 上游以后自带同类功能时删除本定制与自检里的 3 个挂接点。

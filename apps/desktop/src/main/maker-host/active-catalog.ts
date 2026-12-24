@@ -119,6 +119,7 @@ const discoveredByProvider = new Map<string, Partial<Record<AgentKind, CatalogMo
 
 export type { XaiDiscoveredModel } from './model-discovery/xai-models.js';
 import type { XaiDiscoveredModel } from './model-discovery/xai-models.js';
+import { retainClaudeModels } from './model-discovery/retainedClaudeModels.js';
 
 let xaiDiscoveredModels: XaiDiscoveredModel[] | null = null;
 const xaiAccountModels = new Map<string, XaiDiscoveredModel[]>();
@@ -1203,7 +1204,7 @@ function computeMerged(codexModels: readonly CatalogModel[] = discoveredCodex, c
       };
     }
     if (providerCatalogId(p) === 'anthropic') {
-      const accountModels = p.id === 'anthropic' ? claudeModels ?? anthropicModels : [];
+      const accountModels = p.id === 'anthropic' ? claudeModels ?? retainClaudeModels('anthropic', anthropicModels) : []; // 本地定制:保留旧版 Claude 模型。
       const seed = (p.id === 'anthropic' && claudeModels !== undefined) || accountModels.length > 0
         ? accountModels : (p.models['claude-code'] ?? []);
       const root = assembleRoot(

@@ -51,6 +51,9 @@ const HOOKS = [
   ['apps/desktop/src/renderer/components/settings/SubscriptionAccountsSection.tsx', '!ccCare &&', 3, '隐藏添加 / 登录 / 重新登录'],
   ['apps/desktop/src/renderer/components/settings/SubscriptionSignInChoices.tsx', '!view?.ccCare &&', 1, '向导隐藏「登录另一个账号」'],
   ['apps/desktop/src/shared/subscriptionAccounts.ts', 'ccCare?: { environment: string }', 1, '账号视图字段'],
+  ['apps/desktop/src/main/maker-host/model-discovery/retainedClaudeModels.ts', 'export function retainClaudeModels', 1, '保留旧版 Claude 模型实现'],
+  ['apps/desktop/src/main/subscription-accounts/runtime.ts', 'retainClaudeModels(providerId,', 2, '账号池 Claude 模型列表保留旧版'],
+  ['apps/desktop/src/main/maker-host/active-catalog.ts', "retainClaudeModels('anthropic', anthropicModels)", 1, '无账号池时 Claude 模型列表保留旧版'],
 ];
 
 // 已逐个确认过的调用点:文件 → 次数。上游新增或次数变化时需要人工判断。

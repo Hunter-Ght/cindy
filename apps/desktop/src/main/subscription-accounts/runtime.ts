@@ -126,6 +126,7 @@ import {
   type NativeAccountState,
 } from './nativeCli.js';
 import { applyCcCarePoolView, assertCcCareAllowsCommand, ccCareManagesAccounts, CC_CARE_MANAGED_ERROR } from './ccCare.js';
+import { retainClaudeModels } from '../maker-host/model-discovery/retainedClaudeModels.js';
 import { claudeQuotaWindowResets, compareClaudeQuotaWindows, type ClaudeQuotaWindowResets } from './claudeTokenAccountCheck.js';
 import {
   CodexAccountReadDeferred, AccountServiceUnreachableError, CodexAccountReadClosedError, isAccountServiceUnreachable,
@@ -2202,9 +2203,9 @@ export function readSubscriptionPoolClaudeModels(
   const catalogs = state.claudeCatalogs ??= new Map();
   const cacheKey = `${providerId}:${options.includeBoundAccounts ? 'bound' : options.includeLastConfirmed ? 'display' : 'current'}`;
   const previous = catalogs.get(cacheKey);
-  if (previous && previous.length === next.length && next.every((model, index) => previous[index] === model)) return previous;
+  if (previous && previous.length === next.length && next.every((model, index) => previous[index] === model)) return retainClaudeModels(providerId, previous);
   catalogs.set(cacheKey, next);
-  return next;
+  return retainClaudeModels(providerId, next); // 本地定制:保留旧版 Claude 模型(retainedClaudeModels.ts)。
 }
 
 interface CodexSourceModelRefreshOptions {
