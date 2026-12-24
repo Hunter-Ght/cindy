@@ -15,7 +15,8 @@ export const awayFromComputerSettings = defineSettings({
     sectionKey: 'settings.awayFromComputer.title',
     descriptionKey: 'settings.awayFromComputer.mode.system.hint',
     aliases: ['休眠', '熄屏', 'sleep', 'display off'],
-    isVisible: ({ platform, osRelease }) => showsAwayModes(platform, osRelease),
+    isVisible: ({ platform, osRelease, managedCloudInstance }) =>
+      !managedCloudInstance && showsAwayModes(platform, osRelease),
   },
   devicesKeepAwake: {
     id: 'settings.devices.keepAwake',
@@ -29,6 +30,16 @@ export const awayFromComputerSettings = defineSettings({
     aliases: ['休眠', '睡眠', '保持唤醒', '不休眠', 'sleep', 'keep awake', 'stay awake'],
     isVisible: ({ managedCloudInstance }) => !managedCloudInstance,
   },
+  keepAwakeOnBattery: {
+    id: 'settings.awayFromComputer.keepAwakeOnBattery',
+    fallbackTargetId: 'settings-away-from-computer',
+    tab: 'general',
+    targetId: 'settings-away-keep-awake-on-battery',
+    titleKey: 'settings.awayFromComputer.keepAwakeOnBattery',
+    sectionKey: 'settings.awayFromComputer.title',
+    descriptionKey: 'settings.awayFromComputer.batteryHint',
+    isVisible: ({ platform, managedCloudInstance }) => !managedCloudInstance && ['darwin', 'win32'].includes(platform),
+  },
   awayGuard: {
     id: 'settings.windowBehavior.awayGuard.label',
     fallbackTargetId: 'settings-away-from-computer',
@@ -38,7 +49,9 @@ export const awayFromComputerSettings = defineSettings({
     aliases: ['锁屏', '防窥', '隐私屏', '离开时继续工作', '遮挡屏幕', 'lock screen', 'privacy screen'],
     sectionKey: 'settings.awayFromComputer.title',
     descriptionKey: 'settings.windowBehavior.awayGuard.hint',
-    isVisible: ({ platform }) => ['darwin', 'linux'].includes(platform),
+    descriptionKeyForContext: ({ platform }) =>
+      platform === 'linux' ? 'settings.windowBehavior.awayGuard.hintLinux' : undefined,
+    isVisible: ({ platform, managedCloudInstance }) => !managedCloudInstance && ['darwin', 'linux'].includes(platform),
   },
   awayGuardDelay: {
     id: 'settings.windowBehavior.awayGuard.delay.label',
@@ -55,7 +68,7 @@ export const awayFromComputerSettings = defineSettings({
       { value: '300', labelKey: 'settings.windowBehavior.awayGuard.delay.300' },
       { value: 'system', labelKey: 'settings.windowBehavior.awayGuard.delay.system' },
     ],
-    isVisible: ({ platform }) => ['darwin', 'linux'].includes(platform),
+    isVisible: ({ platform, managedCloudInstance }) => !managedCloudInstance && ['darwin', 'linux'].includes(platform),
   },
   awayGuardShortcut: {
     id: 'settings.windowBehavior.awayGuard.shortcut.label',
@@ -66,7 +79,8 @@ export const awayFromComputerSettings = defineSettings({
     sectionKey: 'settings.awayFromComputer.title',
     descriptionKey: 'settings.windowBehavior.awayGuard.shortcut.hint',
     aliases: ['隐私屏快捷键', '锁屏快捷键', 'privacy screen shortcut', 'lock shortcut'],
-    isVisible: ({ platform, osRelease }) => isAwayGuardSupportedPlatform(platform, osRelease ?? ''),
+    isVisible: ({ platform, osRelease, managedCloudInstance }) =>
+      !managedCloudInstance && isAwayGuardSupportedPlatform(platform, osRelease ?? ''),
   },
 });
 

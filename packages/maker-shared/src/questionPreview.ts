@@ -1,6 +1,7 @@
 import { mailTextParagraphs } from './mailTextEdit.js';
 import { forwardedRequestDisplayText, isHookSchedulerOrigin } from './messageSource.js';
 import { stripChatQuoteMarkerLines } from './chatQuotes.js';
+import type { AskUserCardClassification } from './interaction.js';
 
 export interface OrcaCommunicationContent {
   orcaSource: 'lead' | 'worker';
@@ -13,6 +14,7 @@ export function isOwnImSender(origin?: { sender?: { isOwner: boolean } }): boole
 
 export function parseOrcaCommunicationContent(content: string): OrcaCommunicationContent | null {
   try {
+    if (typeof content === 'string' && !content.trimStart().startsWith('{')) return null;
     const parsed = JSON.parse(content) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     const record = parsed as Record<string, unknown>;
@@ -119,6 +121,23 @@ export function isOwnQuestion(source: {
 }
 
 export const NAV_RAIL_PROMPT_MAX_CHARS = 160;
+
+export function answeredQuestionPreview(classification: AskUserCardClassification, imageCount: number) {
+  if (classification.withdrawalReason || (!classification.answeredCount && !imageCount)) return null;
+  const preview = classification.items
+    .filter((item) => item.status === 'answered')
+    .map((item) => item.answerItems.map((answer) => answer.trim()).join(', '))
+    .join(' · ')
+    .slice(0, NAV_RAIL_PROMPT_MAX_CHARS);
+  const isOwn = !classification.answeredBy || classification.answeredBy.kind === 'owner';
+  return {
+    preview,
+    isOwn,
+    attachmentsOnly: preview ? undefined : imageCount,
+    responderName: isOwn ? undefined : classification.answeredBy?.displayName,
+  };
+}
+
 const previewWord = new RegExp(`\\S{1,${NAV_RAIL_PROMPT_MAX_CHARS}}`, 'g');
 
 function appendPreviewWords(preview: string, line: string): string {

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fsyncSync, fstatSync, lstatSync, mkdtempSync, openSync, readSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { chmod, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, unlink } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, open, readFile, readdir, readlink, realpath, rename, rm, unlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
@@ -70,9 +70,25 @@ function replaceEntry(entries: ImportEntry[], next: ImportEntry) {
   return [...entries.filter(entry => entry.name !== next.name), next];
 }
 
-async function snapshotEntry(source: string, destination: string | undefined, check: () => void): Promise<string> {
+async function verifySourceLogPointer(directory: string) {
+  const pointer = join(directory, 'current.log');
+  const before = await identity(pointer);
+  if (!before.stat.isSymbolicLink()) return refuse();
+  const name = await readlink(pointer);
+  const day = /^main-(\d{4}-\d{2}-\d{2})\.log$/.exec(name)?.[1];
+  if (!day || name !== 'main-' + day + '.log') return refuse();
+  const date = new Date(day + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return refuse();
+  const target = await maybeIdentity(join(directory, name));
+  if (!target?.stat.isFile() || target.stat.nlink !== 1n) return refuse();
+  const after = await identity(pointer);
+  if (before.key !== after.key || before.revision !== after.revision) return refuse();
+}
+
+async function snapshotEntry(source: string, destination: string | undefined, check: () => void, sourceLogRoot = false): Promise<string> {
   const before = await identity(source);
   const hash = createHash('sha256');
+  if (sourceLogRoot && !before.stat.isDirectory()) return refuse();
   check();
   if (before.stat.isDirectory()) {
     hash.update('directory:');
@@ -83,6 +99,10 @@ async function snapshotEntry(source: string, destination: string | undefined, ch
       if (destination) await mkdir(destination, { mode: 0o700 });
       const anchored = '/proc/self/fd/' + handle.fd;
       for (const name of (await readdir(anchored)).sort()) {
+        if (sourceLogRoot && name === 'current.log') {
+          await verifySourceLogPointer(anchored);
+          continue;
+        }
         const digest = await snapshotEntry(join(anchored, name), destination && join(destination, name), check);
         hash.update(JSON.stringify([name, digest]));
       }
@@ -223,6 +243,7 @@ export async function importLinuxProfileOnce(sourcePath: string, targetPath: str
   };
   await assertRoots();
   const recordIdentity = await maybeIdentity(recordPath);
+  let manifestKey = recordIdentity?.key;
   let record: Publication;
   if (recordIdentity) {
     if (!recordIdentity.stat.isFile() || recordIdentity.stat.nlink !== 1n || recordIdentity.stat.size > 1024n * 1024n) return refuse();
@@ -241,15 +262,23 @@ export async function importLinuxProfileOnce(sourcePath: string, targetPath: str
       const entries: ImportEntry[] = [];
       const names = new Set((await readdir(source)).sort());
       for (const name of names) {
-        if (isSourceTransient(name)) continue;
+        if (isSourceTransient(name) || name === 'host-api-token') {
+          const transientPath = join(source, name);
+          const stat = await lstat(transientPath, { bigint: true });
+          if (stat.isDirectory()) await snapshotEntry(transientPath, undefined, check);
+          else if (!stat.isFile() || stat.nlink !== 1n) return refuse();
+          continue;
+        }
         if (name === WRITER_ADMISSION_MARKER_FILE || name === marker || name.startsWith('.host-import-')) return refuse();
         const companion = accountCompanion.exec(name);
         if (companion) {
           if (!names.has(companion[1])) return refuse();
           continue;
         }
-        const copy = /^cindy-.+\.db$/.test(name) ? copyAccount : snapshotEntry;
-        const digest = await copy(join(source, name), join(stage, name), check);
+        const from = join(source, name);
+        const to = join(stage, name);
+        const digest = /^cindy-.+\.db$/.test(name) ? await copyAccount(from, to, check)
+          : await snapshotEntry(from, to, check, name === 'logs');
         entries.push({ name, digest, key: (await identity(join(stage, name))).key });
       }
       if ((await identity(source)).revision !== original.revision) return refuse();
@@ -258,7 +287,11 @@ export async function importLinuxProfileOnce(sourcePath: string, targetPath: str
       if (Buffer.byteLength(text) > 1024 * 1024) return refuse();
       const temporary = join(stage, '.publication');
       const file = await open(temporary, 'wx', 0o600);
-      try { await file.writeFile(text); await file.sync(); } finally { await file.close(); }
+      try {
+        await file.writeFile(text);
+        await file.sync();
+        manifestKey = physicalKey(await file.stat({ bigint: true }));
+      } finally { await file.close(); }
       await syncDirectory(stage);
       await syncDirectory(dirname(stage));
       await assertRoots();
@@ -294,6 +327,7 @@ export async function importLinuxProfileOnce(sourcePath: string, targetPath: str
     if (Buffer.byteLength(text) > 1024 * 1024) return refuse();
     const temp = join(stage, fenceRecord);
     writeFileSync(temp, text, { flag: 'wx', mode: 0o600, flush: true });
+    manifestKey = physicalKey(lstatSync(temp, { bigint: true }));
     renameSync(temp, recordPath);
     syncDir(target);
     syncDir(stage);
@@ -401,13 +435,14 @@ export async function importLinuxProfileOnce(sourcePath: string, targetPath: str
     syncDir(stage);
     persist({ ...record, entries: replaceEntry(record.entries, next), pendingFence: undefined });
   }
-  function finish() {
+  function finish(published?: (manifest: { key: string; text: string }) => void) {
     check();
     assertSourceUnadopted();
     for (const entry of record.entries) {
       if (/^cindy-.+\.db\.migration-runtime\.json$/.test(entry.name)) assertSidecar(join(target, entry.name), entry);
     }
     if (checkedStage()) rmdirSync(stage);
+    if (manifestKey) published?.({ key: manifestKey, text: JSON.stringify(record) });
   }
   return { files: expected, publishManifest, finish };
 }

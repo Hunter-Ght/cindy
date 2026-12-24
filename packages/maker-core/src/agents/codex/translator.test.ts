@@ -460,6 +460,21 @@ describe('translateItemNotification ghost_manual boundary', () => {
   });
 });
 
+describe('Cindy call_tool translation', () => {
+  it.each([
+    [{ name: 'ghost_call', args: { ghost_id: 'cindy-github' } }, 'mcp:cindy:ghost_call'],
+    [{ name: ' ghost_call', args: {} }, 'mcp:cindy:call_tool'],
+    [{ name: 'ghost_call', args: {}, extra: true }, 'mcp:cindy:call_tool'],
+  ] as const)('unwraps only strict envelopes', async (arguments_, expectedName) => {
+    const q = createAsyncQueue<AgentEvent>();
+    translateItemNotification('started', { threadId: 't', turnId: 'u', item: {
+      type: 'mcpToolCall', id: 'm', server: 'cindy', tool: 'call_tool', arguments: arguments_,
+    } }, q, makeCtx(newCodexRuntimeState()));
+    const events = await collect(q);
+    expect(events[0]).toMatchObject({ type: 'tool_use', data: { toolName: expectedName } });
+  });
+});
+
 describe('translateAccountRateLimitsUpdated', () => {
   it('normalizes Codex 0.144 windowDurationMins before emitting account usage', async () => {
     const q = createAsyncQueue<AgentEvent>();
@@ -3150,6 +3165,26 @@ it('projects imageView once and retains mixed MCP media', async () => {
     { toolUseId: 'mcp', fullText: 'captured', isError: false,
       processMedia: [{ kind: 'image', mimeType: 'image/png', data: 'aW1hZ2U=' }] },
   ]);
+});
+
+describe('translateItemNotification mcpToolCall approval failures', () => {
+  const timeout = 'Cindy could not approve this tool call (interaction_timeout).';
+  const rejected = { status: 'failed', error: { message: 'user rejected MCP tool call' } };
+  const success = { status: 'completed', result: { content: [{ type: 'text', text: 'Task created.' }] } };
+
+  it.each([
+    ['host timeout', rejected, timeout, timeout, true],
+    ['successful call', success, timeout, 'Task created.', false],
+    ['unattributed failure', rejected, undefined, rejected.error.message, true],
+  ] as const)('preserves the correct MCP tool result for %s', async (_, item, approvalDenialReason, fullText, isError) => {
+    const q = createAsyncQueue<AgentEvent>();
+    const ctx = { ...makeCtx(newCodexRuntimeState()), approvalDenialReason };
+    translateItemNotification('completed', { threadId: 't', turnId: 'turn', item: {
+      type: 'mcpToolCall', id: 'report', server: 'cindy_helper', tool: 'send_to_session', ...item,
+    } }, q, ctx);
+    const result = (await collect(q)).find(event => event.type === 'tool_result_full');
+    expect(result?.data).toMatchObject({ toolUseId: 'report', fullText, isError });
+  });
 });
 
 it.each([

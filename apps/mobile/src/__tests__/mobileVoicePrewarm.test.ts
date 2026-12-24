@@ -81,7 +81,7 @@ class FakeProvider implements AsrProvider {
   }
 }
 
-const CREDENTIAL = { hostDeviceId: 'host-a' } as never;
+const CREDENTIAL = { hostDeviceId: 'host-a', settings: { playInteractionSound: true } } as never;
 
 const AUTH = {
   getAccessToken: async () => 'token',
@@ -216,6 +216,22 @@ describe('mobileVoicePrewarm', () => {
     expect(provider.startCalls).toBe(1);
   });
 
+  it('surfaces a WebSocket 429 handshake failure from the speculative connect without retrying', async () => {
+    const provider = new FakeProvider();
+    createCindyCredential.mockReturnValue(CREDENTIAL);
+    createProvider.mockReturnValue(provider);
+
+    prewarmMobileVoiceStart('device-1', AUTH);
+    await settle();
+    const ws429 = new Error('Received bad response code from server: 429.');
+    provider.failStart(ws429);
+    await settle();
+
+    const claimed = await takePrewarmedMobileVoiceAsr('device-1');
+    await expect(claimed!.asr.start()).rejects.toBe(ws429);
+    expect(provider.startCalls).toBe(1);
+  });
+
   it('reconnects when the transport dropped after the speculative connect succeeded', async () => {
     const provider = new FakeProvider();
     createCindyCredential.mockReturnValue(CREDENTIAL);
@@ -250,7 +266,7 @@ describe('mobileVoicePrewarm', () => {
     const managedCredential = {
       hostDeviceId: 'host-managed',
       refiner: { provider: 'auto' },
-      settings: { language: 'zh-CN' },
+      settings: { language: 'zh-CN', playInteractionSound: true },
     } as never;
     createCindyCredential.mockReturnValue(managedCredential);
     createProvider.mockReturnValue(provider);

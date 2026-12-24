@@ -169,6 +169,11 @@ pnpm test:unit:related
   偶发 vitest 进程 SIGSEGV，重跑即可。
 - 2026-11-14 起已知且与定制本身有关：`hostClaudeAuthAdapterParity.test.ts`（Node Host 没有 CC Care 启动程序，
   与桌面端在「未指定来源的 Anthropic 模型」上判定不同，见不变量 10）。
+- 2026-12-24 同步上游 `68b0d933d4` 时记录：`hostDesktopSourceContracts.guard.test.ts` 的两条（register.ts 里
+  `/learn` 配置目录多了 `getClaudeSubscriptionLauncher()?.configDir`；启动程序的两个 setter 不在 Host 清单里）
+  同样因为 Host 没有 CC Care 启动程序，属定制本身，不改。上游自身的类型错误：`agentNetSharing.test.ts`
+  重复导入、`project-business.test.ts` 缺字段，与定制无关。`hostPiPackagesParity`、`codexExecFunctionAdapter.e2e`
+  在本机失败，未触及定制文件，按环境 / 上游问题处理。
 - 检查数据库迁移：对比 `apps/desktop/drizzle` 与当前安装版 `/Applications/Cindy.app/Contents/Resources/drizzle`。
   有新增迁移时，安装后数据库会升级，旧版 App 可能无法再打开这份数据——安装前必须先备份数据库，
   并告诉用户。

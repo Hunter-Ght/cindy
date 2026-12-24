@@ -1,3 +1,4 @@
+import type { AcpActionRequiredDetails } from '@cindy/maker-shared/error-redaction';
 import type { ReconnectHandoff } from '../../../shared/agentInputQueue';
 
 import type { OutputLimitDetails } from '@cindy/maker-shared';
@@ -9,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { extractUsageLimitRecoveryHint } from '@/lib/usageLimitRecovery';
 import type { ToolLoopErrorDetails } from '@cindy/maker-core';
 import { ErrorBanner, type ErrorRecoverySwitchOffer } from './ErrorBanner';
-import { errorReasonI18nKey } from './errorReasonI18n';
+import { errorReasonI18nKey, isInputLimitGuidance } from './errorReasonI18n';
 import type { ErrorDiagnosisSource } from '@/lib/errorDiagnosisPrompt';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { Button } from '@/components/ui/button';
@@ -75,7 +76,9 @@ export function ErrorTailErrorBanner({
   modelGroupSwitch,
   providerGroupSwitch,
   errorText,
+  savedInterruptedReply,
   onContinue,
+  onCompactAndRecover,
   onDismiss,
   dismissOnEscape,
   agentKind,
@@ -87,15 +90,19 @@ export function ErrorTailErrorBanner({
   onSwitchToClaudeSubscription,
   onViewBalance,
   errorSourceProviderId,
+  errorSourceProviderName,
   silentEncryptedRetryEnabled,
   onForkStripEncrypted,
   forkStripEncryptedRunning,
+  onContinueInCopy,
   onDiagnose,
   errorReason,
   errorCreatedAt,
+  usageResetAt,
   reconnectHandoff,
   toolLoop,
   outputLimit,
+  actionRequired,
   onSilentStopContinue,
   sessionSource,
   className,
@@ -105,10 +112,12 @@ export function ErrorTailErrorBanner({
   onReselectFailedModel?: () => void;
   onSwitchModelAndRetry?: () => void;
   modelSwitchedSinceRefusal?: boolean;
+  savedInterruptedReply?: boolean;
   onChooseComputer?: () => void;
   modelGroupSwitch?: ErrorRecoverySwitchOffer | null;
   providerGroupSwitch?: ErrorRecoverySwitchOffer | null;
   onContinue: () => Promise<void> | void;
+  onCompactAndRecover?: () => Promise<void> | void;
   onDismiss: () => void;
   dismissOnEscape?: boolean;
   agentKind?: 'cc' | 'codex' | 'pi' | 'acp';
@@ -120,15 +129,19 @@ export function ErrorTailErrorBanner({
   onSwitchToClaudeSubscription?: () => Promise<void>;
   onViewBalance?: () => void;
   errorSourceProviderId?: string | null;
+  errorSourceProviderName?: string;
   silentEncryptedRetryEnabled?: boolean;
   onForkStripEncrypted?: () => void | Promise<void>;
   forkStripEncryptedRunning?: boolean;
+  onContinueInCopy?: () => Promise<void>;
   onDiagnose?: (error: ErrorDiagnosisSource) => void;
   errorReason?: string | null;
   errorCreatedAt?: string | number | null;
+  usageResetAt?: number;
   reconnectHandoff?: ReconnectHandoff;
   toolLoop?: ToolLoopErrorDetails;
   outputLimit?: OutputLimitDetails;
+  actionRequired?: AcpActionRequiredDetails;
   onSilentStopContinue?: () => void;
   sessionSource?: string | null;
   className?: string;
@@ -146,10 +159,11 @@ export function ErrorTailErrorBanner({
       {
         message: errorText,
         ...(errorReason ? { reason: errorReason } : {}),
+        usageResetAt,
       },
       anchorMs,
     );
-  }, [errorText, errorReason, errorCreatedAt]);
+  }, [errorText, errorReason, errorCreatedAt, usageResetAt]);
 
   return (
     <ErrorBanner
@@ -160,12 +174,16 @@ export function ErrorTailErrorBanner({
       modelGroupSwitch={modelGroupSwitch}
       providerGroupSwitch={providerGroupSwitch}
       error={errorText}
+      savedInterruptedReply={savedInterruptedReply}
+      retryAsContinuation
       errorReason={errorReason}
       reconnectHandoff={reconnectHandoff}
       toolLoop={toolLoop}
       outputLimit={outputLimit}
-      retryText={errorReasonI18nKey(errorReason, errorText) === 'chat.errorBanner.contextOverflow' ? undefined : ERROR_TAIL_RETRY_TOKEN}
+      actionRequired={actionRequired}
+      retryText={isInputLimitGuidance(errorReasonI18nKey(errorReason, errorText)) ? undefined : ERROR_TAIL_RETRY_TOKEN}
       onRetry={() => void onContinue()}
+      onCompactAndRecover={onCompactAndRecover}
       onCancel={onDismiss}
       dismissOnEscape={dismissOnEscape}
       onSilentStopContinue={onSilentStopContinue}
@@ -179,9 +197,11 @@ export function ErrorTailErrorBanner({
       onSwitchToClaudeSubscription={onSwitchToClaudeSubscription}
       onViewBalance={onViewBalance}
       errorSourceProviderId={errorSourceProviderId}
+      errorSourceProviderName={errorSourceProviderName}
       silentEncryptedRetryEnabled={silentEncryptedRetryEnabled}
       onForkStripEncrypted={onForkStripEncrypted}
       forkStripEncryptedRunning={forkStripEncryptedRunning}
+      onContinueInCopy={onContinueInCopy}
       onDiagnose={onDiagnose}
       sessionSource={sessionSource}
       className={className}
